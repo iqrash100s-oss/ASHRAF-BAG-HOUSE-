@@ -1,0 +1,8 @@
+Contact: mailto:care@ashrafbaghouse.com
+Expires: 2027-12-10T00:00:00.000Z
+Preferred-Languages: en, ar
+Policy: https://ashrafbaghouse.com/legal/privacy
+
+Ashraf Bag House — security contact.
+Report vulnerabilities privately to the address above; allow reasonable
+time for a fix before public disclosure.

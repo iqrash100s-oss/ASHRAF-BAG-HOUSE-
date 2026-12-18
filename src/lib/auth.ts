@@ -17,6 +17,7 @@ import bcrypt from "bcryptjs";
 import { NextRequest } from "next/server";
 import { prisma } from "./db";
 import { SESSION_COOKIE } from "./session-cookie";
+import { originAllowed } from "./origin";
 import type { SafeUser } from "@/types";
 
 export const SESSION_TTL_DAYS = 30;
@@ -178,13 +179,23 @@ export async function clearSessionCookie(): Promise<void> {
  * Requests without an Origin header (same-origin fetches, curl) pass.
  */
 export async function assertSameOrigin(request: NextRequest): Promise<boolean> {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === request.nextUrl.host;
-  } catch {
-    return false;
+  // Proxy-aware: behind Render/Caddy the internal nextUrl.host differs
+  // from the browser's public Origin — accept any host that is ours.
+  let siteHost: string | null = null;
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (site) {
+    try {
+      siteHost = new URL(site).host;
+    } catch {
+      siteHost = null;
+    }
   }
+  return originAllowed(request.headers.get("origin"), [
+    request.headers.get("x-forwarded-host"),
+    request.headers.get("host"),
+    request.nextUrl.host,
+    siteHost,
+  ]);
 }
 
 /** Raw session token of the current request (for keep-current revokes). */

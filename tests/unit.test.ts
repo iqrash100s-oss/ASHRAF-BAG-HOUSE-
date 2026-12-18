@@ -163,3 +163,80 @@ test("formatPrice renders minor units as major-unit currency", () => {
   const whole = formatPrice(99950, "SAR", "en");
   assert.ok(whole.includes("999.5"), `got ${whole}`);
 });
+
+/* ---------- same-origin (proxy-aware, Phase 9 fix) ---------- */
+
+import { originAllowed } from "../src/lib/origin";
+
+test("absent Origin (non-browser client) is allowed", () => {
+  assert.equal(originAllowed(null, ["localhost:3000"]), true);
+});
+
+test("direct same host matches (no proxy)", () => {
+  assert.equal(
+    originAllowed("http://localhost:3000", [null, "localhost:3000"]),
+    true,
+  );
+});
+
+test("Render proxy: internal nextUrl + public site URL still matches", () => {
+  // Browser Origin is public; Host/nextUrl got rewritten to internal.
+  assert.equal(
+    originAllowed("https://ashraf-bag-house-e183.onrender.com", [
+      null, // no X-Forwarded-Host
+      "localhost:10000", // rewritten Host
+      "localhost:10000", // internal nextUrl.host
+      "ashraf-bag-house-e183.onrender.com", // NEXT_PUBLIC_SITE_URL
+    ]),
+    true,
+  );
+});
+
+test("X-Forwarded-Host chain uses the first (client-facing) entry", () => {
+  assert.equal(
+    originAllowed("https://shop.example.com", [
+      "shop.example.com, internal-proxy:8080",
+      "internal-proxy:8080",
+    ]),
+    true,
+  );
+});
+
+test("cross-origin sites are rejected (CSRF guard intact)", () => {
+  assert.equal(
+    originAllowed("https://evil.com", [
+      "ashraf-bag-house-e183.onrender.com",
+      "localhost:10000",
+    ]),
+    false,
+  );
+});
+
+test("suffix-spoofed hosts are rejected", () => {
+  assert.equal(
+    originAllowed("https://ashraf-bag-house-e183.onrender.com.evil.com", [
+      "ashraf-bag-house-e183.onrender.com",
+    ]),
+    false,
+  );
+});
+
+test("malformed Origin is rejected", () => {
+  assert.equal(originAllowed("null", ["localhost:3000"]), false);
+  assert.equal(originAllowed("not a url", ["localhost:3000"]), false);
+});
+
+test("host comparison normalizes scheme, case and default port", () => {
+  assert.equal(
+    originAllowed("https://shop.example.com", ["SHOP.example.com"]),
+    true,
+  );
+  assert.equal(
+    originAllowed("https://shop.example.com", ["shop.example.com:443"]),
+    true,
+  );
+  assert.equal(
+    originAllowed("http://localhost:3000", ["https://localhost:3000"]),
+    true, // host-only comparison (historical behaviour: scheme ignored)
+  );
+});
