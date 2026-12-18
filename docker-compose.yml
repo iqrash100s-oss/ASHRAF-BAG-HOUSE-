@@ -1,0 +1,61 @@
+# Production stack (Phase 9) — app + PostgreSQL16 + Caddy (auto-HTTPS):
+#   docker compose up --build -d
+# App is reachable only through Caddy on :80/:443 (Let's Encrypt certs
+# fetched automatically once DNS points here). Change EVERY
+# change-me secret below before any real deployment.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ashraf
+      POSTGRES_PASSWORD: change-me-db-password
+      POSTGRES_DB: ashraf
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ashraf -d ashraf"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000" # host-only; public traffic goes through Caddy
+    environment:
+      DATABASE_URL: postgresql://ashraf:change-me-db-password@db:5432/ashraf?schema=public
+      AUTH_SECRET: change-me-to-a-long-random-string
+      NEXT_PUBLIC_SITE_URL: https://ashrafbaghouse.com
+      # Optional — omit for console [email] delivery:
+      # EMAIL_API_KEY: ""
+      # EMAIL_FROM: Ashraf Bag House <care@ashrafbaghouse.com>
+      # NOTIFY_EMAIL: you@example.com
+      # Optional — card payments (COD works with none of these):
+      # TAP_SECRET_KEY: ""
+      # STRIPE_SECRET_KEY: ""
+      # STRIPE_WEBHOOK_SECRET: ""
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

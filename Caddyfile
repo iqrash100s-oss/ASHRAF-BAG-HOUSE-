@@ -1,0 +1,6 @@
+# Caddy — automatic HTTPS (Let's Encrypt) in front of the app.
+# Used by docker-compose.yml; Certbot/nginx is the alternative (DEPLOYMENT.md §4).
+ashrafbaghouse.com, www.ashrafbaghouse.com {
+    encode gzip
+    reverse_proxy app:3000
+}

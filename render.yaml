@@ -1,0 +1,29 @@
+# Render Blueprint (Phase 9) — "New → Blueprint" in the Render dashboard
+# picks this file up. Secrets (DATABASE_URL, AUTH_SECRET) are set in the
+# dashboard (sync: false), never in git.
+services:
+  - type: web
+    name: ashraf-bag-house
+    runtime: node
+    plan: free
+    buildCommand: >-
+      npm ci &&
+      npx prisma generate &&
+      npx prisma migrate deploy &&
+      npx prisma db seed &&
+      npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=448"
+      - key: DATABASE_URL
+        sync: false # Neon/Postgres connection string (dashboard)
+      - key: AUTH_SECRET
+        sync: false # openssl rand -hex32 (dashboard)
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false # https://ashrafbaghouse.com (dashboard)
+      - key: NOTIFY_EMAIL
+        sync: false
